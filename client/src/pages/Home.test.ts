@@ -37,10 +37,11 @@ describe("cuenta regresiva de Año Nuevo 2027", () => {
     expect(getCelebrationIntensity(TARGET + 60_000)).toBe(0);
   });
 
-  it("lanza diez ráfagas por segundo en el crescendo y reduce el ritmo después", () => {
-    expect(getFireworkLaunchDelay(TARGET - 5_000)).toBe(100);
-    expect(getFireworkLaunchDelay(TARGET)).toBe(100);
-    expect(getFireworkLaunchDelay(TARGET + 30_000)).toBe(1_550);
+  it("lanza una ráfaga por segundo en la cuenta regresiva y modera el ritmo posterior", () => {
+    expect(getFireworkLaunchDelay(TARGET - 10_000)).toBe(1_000);
+    expect(getFireworkLaunchDelay(TARGET - 1_000)).toBe(1_000);
+    expect(getFireworkLaunchDelay(TARGET)).toBe(1_000);
+    expect(getFireworkLaunchDelay(TARGET + 30_000)).toBe(2_000);
     expect(getFireworkLaunchDelay(TARGET + 59_999)).toBeCloseTo(3_000, 0);
   });
 

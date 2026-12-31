@@ -35,8 +35,8 @@ export function getCelebrationIntensity(now: number): number {
 }
 
 export function getFireworkLaunchDelay(now: number): number {
-  if (now < TARGET) return 100;
-  return 100 + (1 - getCelebrationIntensity(now)) * 2900;
+  if (now < TARGET) return 1_000;
+  return 1_000 + (1 - getCelebrationIntensity(now)) * 2_000;
 }
 
 export function hasReachedFinalState(now: number): boolean {
