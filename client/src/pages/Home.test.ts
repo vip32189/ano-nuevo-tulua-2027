@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getCelebrationIntensity, getFireworkLaunchDelay, getSimulationTime, hasReachedFinalState, isCelebrationTime, SIMULATION_DURATION_MS, splitTime } from "./Home";
+import { COUNTDOWN_FIREWORK_INTENSITY, getCelebrationIntensity, getFireworkLaunchDelay, getFireworkParticleCount, getSimulationTime, hasReachedFinalState, isCelebrationTime, SIMULATION_DURATION_MS, splitTime } from "./Home";
 
 const TARGET = Date.parse("2027-01-01T05:00:00.000Z");
 
@@ -27,14 +27,20 @@ describe("cuenta regresiva de Año Nuevo 2027", () => {
     expect(isCelebrationTime(TARGET + 60_000)).toBe(false);
   });
 
-  it("crece hasta intensidad máxima a medianoche y decae durante el minuto posterior", () => {
+  it("mantiene igual intensidad en los diez segundos previos, llega al 100% y luego decae", () => {
     expect(getCelebrationIntensity(TARGET - 10_001)).toBe(0);
-    expect(getCelebrationIntensity(TARGET - 10_000)).toBeCloseTo(0.1, 10);
-    expect(getCelebrationIntensity(TARGET - 5_000)).toBeCloseTo(0.55, 10);
+    expect(getCelebrationIntensity(TARGET - 10_000)).toBe(COUNTDOWN_FIREWORK_INTENSITY);
+    expect(getCelebrationIntensity(TARGET - 5_000)).toBe(COUNTDOWN_FIREWORK_INTENSITY);
+    expect(getCelebrationIntensity(TARGET - 1)).toBe(COUNTDOWN_FIREWORK_INTENSITY);
     expect(getCelebrationIntensity(TARGET)).toBe(1);
     expect(getCelebrationIntensity(TARGET + 30_000)).toBeCloseTo(0.5, 10);
     expect(getCelebrationIntensity(TARGET + 59_999)).toBeCloseTo(1 / 60_000, 10);
     expect(getCelebrationIntensity(TARGET + 60_000)).toBe(0);
+  });
+
+  it("limita el estallido máximo a 100 partículas para mantenerlo ligero", () => {
+    expect(getFireworkParticleCount(COUNTDOWN_FIREWORK_INTENSITY)).toBe(37);
+    expect(getFireworkParticleCount(1)).toBe(100);
   });
 
   it("lanza una ráfaga por segundo en la cuenta regresiva y modera el ritmo posterior", () => {

@@ -4,6 +4,7 @@ import { Check, FlaskConical, Play, RefreshCw, RotateCcw, Square, Volume2, Volum
 const TARGET = Date.parse("2027-01-01T05:00:00.000Z");
 const CELEBRATION_WINDOW = 60_000;
 const FINAL_COUNTDOWN_WINDOW = 10_000;
+export const COUNTDOWN_FIREWORK_INTENSITY = 0.25;
 export const SIMULATION_DURATION_MS = 120_000;
 
 export function getSimulationTime(elapsedMs: number): number {
@@ -30,8 +31,13 @@ export function isCelebrationTime(now: number): boolean {
 
 export function getCelebrationIntensity(now: number): number {
   if (now < TARGET - FINAL_COUNTDOWN_WINDOW || now >= TARGET + CELEBRATION_WINDOW) return 0;
-  if (now < TARGET) return 0.1 + 0.9 * (now - (TARGET - FINAL_COUNTDOWN_WINDOW)) / FINAL_COUNTDOWN_WINDOW;
+  if (now < TARGET) return COUNTDOWN_FIREWORK_INTENSITY;
   return 1 - (now - TARGET) / CELEBRATION_WINDOW;
+}
+
+export function getFireworkParticleCount(intensity: number): number {
+  const level = Math.max(0, Math.min(1, intensity));
+  return Math.round(16 + 84 * level);
 }
 
 export function getFireworkLaunchDelay(now: number): number {
@@ -77,46 +83,63 @@ function playFireworkBurst(context: AudioContext, intensity: number) {
   const level = Math.max(0, Math.min(1, intensity));
   if (level === 0) return;
   const now = context.currentTime;
-  const sampleLength = Math.ceil(context.sampleRate * 0.3);
+  const sampleLength = Math.ceil(context.sampleRate * 0.55);
   const noiseBuffer = context.createBuffer(1, sampleLength, context.sampleRate);
   const samples = noiseBuffer.getChannelData(0);
-  for (let index = 0; index < sampleLength; index++) samples[index] = (Math.random() * 2 - 1) * (1 - index / sampleLength);
+  for (let index = 0; index < sampleLength; index++) {
+    samples[index] = (Math.random() * 2 - 1) * Math.pow(1 - index / sampleLength, 1.5);
+  }
 
-  const bang = context.createBufferSource();
-  bang.buffer = noiseBuffer;
-  const lowpass = context.createBiquadFilter();
-  lowpass.type = "lowpass";
-  lowpass.frequency.setValueAtTime(2200, now);
-  lowpass.frequency.exponentialRampToValueAtTime(240, now + 0.26);
-  const bangGain = context.createGain();
-  bangGain.gain.setValueAtTime(0.0001, now);
-  bangGain.gain.exponentialRampToValueAtTime(0.1 * level, now + 0.006);
-  bangGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.27);
-  bang.connect(lowpass); lowpass.connect(bangGain); bangGain.connect(context.destination);
-  bang.start(now, 0, 0.28);
+  const body = context.createBufferSource();
+  body.buffer = noiseBuffer;
+  const bodyFilter = context.createBiquadFilter();
+  bodyFilter.type = "lowpass";
+  bodyFilter.frequency.setValueAtTime(1800, now);
+  bodyFilter.frequency.exponentialRampToValueAtTime(230, now + 0.42);
+  const bodyGain = context.createGain();
+  bodyGain.gain.setValueAtTime(0.0001, now);
+  bodyGain.gain.exponentialRampToValueAtTime(0.085 * level, now + 0.005);
+  bodyGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.48);
+  body.connect(bodyFilter); bodyFilter.connect(bodyGain); bodyGain.connect(context.destination);
+  body.start(now, 0, 0.52);
 
-  const thump = context.createOscillator();
-  thump.type = "sine";
-  thump.frequency.setValueAtTime(118, now);
-  thump.frequency.exponentialRampToValueAtTime(48, now + 0.16);
-  const thumpGain = context.createGain();
-  thumpGain.gain.setValueAtTime(0.045 * level, now);
-  thumpGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.18);
-  thump.connect(thumpGain); thumpGain.connect(context.destination);
-  thump.start(now); thump.stop(now + 0.19);
+  const crack = context.createBufferSource();
+  crack.buffer = noiseBuffer;
+  const crackFilter = context.createBiquadFilter();
+  crackFilter.type = "highpass";
+  crackFilter.frequency.value = 1900;
+  const crackGain = context.createGain();
+  crackGain.gain.setValueAtTime(0.0001, now);
+  crackGain.gain.exponentialRampToValueAtTime(0.045 * level, now + 0.002);
+  crackGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.075);
+  crack.connect(crackFilter); crackFilter.connect(crackGain); crackGain.connect(context.destination);
+  crack.start(now, 0, 0.09);
 
-  for (let index = 0; index < Math.max(1, Math.round(5 * level)); index++) {
-    const pop = context.createBufferSource();
-    pop.buffer = noiseBuffer;
-    const highpass = context.createBiquadFilter();
-    highpass.type = "highpass"; highpass.frequency.value = 1700;
-    const popGain = context.createGain();
-    const start = now + 0.035 + index * 0.03 + Math.random() * 0.045;
-    popGain.gain.setValueAtTime(0.0001, start);
-    popGain.gain.exponentialRampToValueAtTime(0.025 * level, start + 0.002);
-    popGain.gain.exponentialRampToValueAtTime(0.0001, start + 0.02);
-    pop.connect(highpass); highpass.connect(popGain); popGain.connect(context.destination);
-    pop.start(start, Math.random() * 0.2, 0.024);
+  const boom = context.createOscillator();
+  boom.type = "sine";
+  boom.frequency.setValueAtTime(108, now);
+  boom.frequency.exponentialRampToValueAtTime(43, now + 0.25);
+  const boomGain = context.createGain();
+  boomGain.gain.setValueAtTime(0.0001, now);
+  boomGain.gain.exponentialRampToValueAtTime(0.06 * level, now + 0.008);
+  boomGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.29);
+  boom.connect(boomGain); boomGain.connect(context.destination);
+  boom.start(now); boom.stop(now + 0.3);
+
+  const sparkleCount = Math.max(2, Math.round(6 * level));
+  for (let index = 0; index < sparkleCount; index++) {
+    const sparkle = context.createBufferSource();
+    sparkle.buffer = noiseBuffer;
+    const sparkleFilter = context.createBiquadFilter();
+    sparkleFilter.type = "highpass";
+    sparkleFilter.frequency.value = 2500 + Math.random() * 1200;
+    const sparkleGain = context.createGain();
+    const start = now + 0.07 + index * 0.035 + Math.random() * 0.04;
+    sparkleGain.gain.setValueAtTime(0.0001, start);
+    sparkleGain.gain.exponentialRampToValueAtTime(0.018 * level, start + 0.003);
+    sparkleGain.gain.exponentialRampToValueAtTime(0.0001, start + 0.055);
+    sparkle.connect(sparkleFilter); sparkleFilter.connect(sparkleGain); sparkleGain.connect(context.destination);
+    sparkle.start(start, Math.random() * 0.2, 0.06);
   }
 }
 
@@ -150,7 +173,7 @@ function Fireworks({ enabled, intensity, time, soundEnabled, playSound }: { enab
     const burst = (intensity: number) => {
       const x = width * (0.14 + Math.random() * 0.72);
       const y = height * (0.12 + Math.random() * 0.43);
-      const count = 10 + Math.round(90 * intensity) + Math.floor(Math.random() * (1 + 18 * intensity));
+      const count = getFireworkParticleCount(intensity);
       const color = colors[Math.floor(Math.random() * colors.length)];
       for (let i = 0; i < count; i++) {
         const angle = Math.PI * 2 * i / count + Math.random() * 0.1;
