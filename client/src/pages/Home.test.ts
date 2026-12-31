@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getCelebrationIntensity, getFireworkLaunchDelay, hasReachedFinalState, isCelebrationTime, splitTime } from "./Home";
+import { getCelebrationIntensity, getFireworkLaunchDelay, getSimulationTime, hasReachedFinalState, isCelebrationTime, SIMULATION_DURATION_MS, splitTime } from "./Home";
 
 const TARGET = Date.parse("2027-01-01T05:00:00.000Z");
 
@@ -7,6 +7,15 @@ describe("cuenta regresiva de Año Nuevo 2027", () => {
   it("divide el tiempo restante con precisión de milisegundos", () => {
     expect(splitTime(90_061_234)).toEqual({ days: 0, hours: 0, minutes: 1, seconds: 30, millis: 234 });
     expect(splitTime(86_400_000 + 1)).toEqual({ days: 1, hours: 0, minutes: 0, seconds: 0, millis: 1 });
+  });
+
+  it("avanza la reproducción lineal desde −60 s hasta +60 s en 120 s reales", () => {
+    expect(SIMULATION_DURATION_MS).toBe(120_000);
+    expect(getSimulationTime(0)).toBe(TARGET - 60_000);
+    expect(getSimulationTime(1)).toBe(TARGET - 59_999);
+    expect(getSimulationTime(60_000)).toBe(TARGET);
+    expect(getSimulationTime(120_000)).toBe(TARGET + 60_000);
+    expect(getSimulationTime(140_000)).toBe(TARGET + 60_000);
   });
 
   it("inicia los fuegos diez segundos antes y termina al llegar a 00:01", () => {

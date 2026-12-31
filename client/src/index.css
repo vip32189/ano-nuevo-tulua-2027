@@ -40,3 +40,10 @@ button { color: inherit; cursor: pointer; }
 .sound-toggle:hover,.sound-toggle[aria-pressed="true"] { border-color:rgba(226,190,113,.5); background:rgba(255,255,255,.06); color:#e7c779; }
 .sound-toggle:disabled { cursor:not-allowed; opacity:.45; }
 @media(max-width:380px){.sound-toggle{width:32px;min-height:32px}}
+
+.playback-controls { display:flex; gap:7px; margin:2px 0 11px; }
+.playback-button,.stop-playback { min-height:34px; display:flex; align-items:center; justify-content:center; gap:7px; border-radius:7px; font:10px 'DM Mono',monospace; transition:background .2s,border-color .2s; }
+.playback-button { flex:1; border:1px solid rgba(219,186,112,.35); background:rgba(219,186,112,.13); color:#f0d790; }
+.playback-button:hover { background:rgba(219,186,112,.23); border-color:rgba(219,186,112,.58); }
+.stop-playback { padding:0 10px; border:1px solid rgba(255,255,255,.14); background:rgba(255,255,255,.04); color:rgba(238,230,211,.72); }
+.stop-playback:hover { background:rgba(255,255,255,.09); }

@@ -1,9 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Check, FlaskConical, RefreshCw, RotateCcw, Volume2, VolumeX } from "lucide-react";
+import { Check, FlaskConical, Play, RefreshCw, RotateCcw, Square, Volume2, VolumeX } from "lucide-react";
 
 const TARGET = Date.parse("2027-01-01T05:00:00.000Z");
 const CELEBRATION_WINDOW = 60_000;
 const FINAL_COUNTDOWN_WINDOW = 10_000;
+export const SIMULATION_DURATION_MS = 120_000;
+
+export function getSimulationTime(elapsedMs: number): number {
+  const elapsed = Math.max(0, Math.min(SIMULATION_DURATION_MS, elapsedMs));
+  return TARGET - CELEBRATION_WINDOW + elapsed;
+}
 
 type SyncState = "syncing" | "internet" | "device";
 type TimeParts = { days: number; hours: number; minutes: number; seconds: number; millis: number };
@@ -193,9 +199,11 @@ export default function Home() {
   const [soundEnabled, setSoundEnabled] = useState(false);
   const [soundAvailable, setSoundAvailable] = useState(true);
   const [testing, setTesting] = useState(false);
+  const [playing, setPlaying] = useState(false);
   const [simulatedNow, setSimulatedNow] = useState(TARGET - FINAL_COUNTDOWN_WINDOW);
   const [manualText, setManualText] = useState("2026-12-31T23:59:50");
   const [showTest, setShowTest] = useState(false);
+  const playbackStartRef = useRef<number | null>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
   const playSound = useCallback((intensity: number) => {
     const context = audioContextRef.current;
@@ -226,7 +234,19 @@ export default function Home() {
   useEffect(() => { void sync(); const id = window.setInterval(() => void sync(), 5 * 60_000); return () => window.clearInterval(id); }, [sync]);
   useEffect(() => {
     let frame = 0;
-    const tick = () => { setRealNow(Date.now()); frame = requestAnimationFrame(tick); };
+    const tick = () => {
+      setRealNow(Date.now());
+      const playbackStart = playbackStartRef.current;
+      if (playbackStart !== null) {
+        const elapsed = performance.now() - playbackStart;
+        setSimulatedNow(getSimulationTime(elapsed));
+        if (elapsed >= SIMULATION_DURATION_MS) {
+          playbackStartRef.current = null;
+          setPlaying(false);
+        }
+      }
+      frame = requestAnimationFrame(tick);
+    };
     frame = requestAnimationFrame(tick); return () => cancelAnimationFrame(frame);
   }, []);
 
@@ -242,15 +262,25 @@ export default function Home() {
     { label: "segundos", value: String(countdown.seconds).padStart(2, "0") },
   ];
   const setPreset = (ms: number) => {
+    playbackStartRef.current = null; setPlaying(false);
     const value = TARGET + ms;
     setTesting(true); setSimulatedNow(value);
     setManualText(new Date(value - 5 * 60 * 60_000).toISOString().slice(0, 16));
   };
   const submitManual = () => {
     const parsed = Date.parse(`${manualText}:00-05:00`);
-    if (Number.isFinite(parsed)) { setTesting(true); setSimulatedNow(parsed); }
+    if (Number.isFinite(parsed)) { playbackStartRef.current = null; setPlaying(false); setTesting(true); setSimulatedNow(parsed); }
   };
-  const exitTest = () => { setTesting(false); setShowTest(false); };
+  const startPlayback = () => {
+    setTesting(true); setShowTest(true); setSimulatedNow(getSimulationTime(0));
+    playbackStartRef.current = performance.now(); setPlaying(true);
+  };
+  const cancelPlayback = () => {
+    const start = playbackStartRef.current;
+    if (start !== null) setSimulatedNow(getSimulationTime(performance.now() - start));
+    playbackStartRef.current = null; setPlaying(false);
+  };
+  const exitTest = () => { playbackStartRef.current = null; setPlaying(false); setTesting(false); setShowTest(false); };
 
   if (finished) return <main className="final-screen" aria-label="Fin de la cuenta regresiva" />;
 
@@ -287,11 +317,17 @@ export default function Home() {
     {showTest && <aside className="test-panel" aria-label="Controles de simulación">
       <div className="test-heading"><span><FlaskConical size={14} /> SIMULACIÓN</span><button aria-label="Cerrar modo prueba" onClick={() => setShowTest(false)}>×</button></div>
       <p>Ensaya los instantes sin modificar el reloj del dispositivo.</p>
+      <div className="playback-controls">
+        <button className="playback-button" onClick={startPlayback} aria-label={playing ? "Reiniciar simulación de dos minutos" : "Reproducir simulación continua desde menos 60 hasta más 60 segundos"}>
+          <Play size={12} /> {playing ? "Reiniciar recorrido" : "Reproducir recorrido (2 min)"}
+        </button>
+        {playing && <button className="stop-playback" onClick={cancelPlayback} aria-label="Detener la simulación"><Square size={11} /> Detener</button>}
+      </div>
       <div className="preset-row">
         <button onClick={() => setPreset(-FINAL_COUNTDOWN_WINDOW)}>−10 s</button><button onClick={() => setPreset(0)}>00:00</button><button onClick={() => setPreset(59_999)}>+59,999 s</button><button onClick={() => setPreset(60_000)}>+60 s</button>
       </div>
       <div className="custom-time"><input type="datetime-local" value={manualText} onChange={(event) => setManualText(event.target.value)} aria-label="Hora simulada de Colombia, UTC menos cinco" /><button onClick={submitManual}>Aplicar</button></div>
-      <div className="test-actions"><label className="simulation-check"><input type="checkbox" checked={testing} onChange={(event) => { setTesting(event.target.checked); if (event.target.checked) setSimulatedNow(TARGET - FINAL_COUNTDOWN_WINDOW); }} /><span><Check size={12} /> Reloj simulado</span></label><button onClick={exitTest} className="reset-button"><RotateCcw size={12} /> Hora real</button></div>
+      <div className="test-actions"><label className="simulation-check"><input type="checkbox" checked={testing} onChange={(event) => { playbackStartRef.current = null; setPlaying(false); setTesting(event.target.checked); if (event.target.checked) setSimulatedNow(TARGET - FINAL_COUNTDOWN_WINDOW); }} /><span><Check size={12} /> Reloj simulado</span></label><button onClick={exitTest} className="reset-button"><RotateCcw size={12} /> Hora real</button></div>
     </aside>}
   </main>;
 }
