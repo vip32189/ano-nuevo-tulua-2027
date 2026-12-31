@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { COUNTDOWN_FIREWORK_INTENSITY, getCelebrationIntensity, getFireworkLaunchDelay, getFireworkParticleCount, getSimulationTime, hasReachedFinalState, isCelebrationTime, SIMULATION_DURATION_MS, splitTime } from "./Home";
+import { COUNTDOWN_FIREWORK_INTENSITY, getCelebrationIntensity, getFireworkBurstCount, getFireworkLaunchDelay, getFireworkParticleCount, getSimulationTime, hasReachedFinalState, isCelebrationTime, SIMULATION_DURATION_MS, splitTime } from "./Home";
 
 const TARGET = Date.parse("2027-01-01T05:00:00.000Z");
 
@@ -49,6 +49,13 @@ describe("cuenta regresiva de Año Nuevo 2027", () => {
     expect(getFireworkLaunchDelay(TARGET)).toBe(1_000);
     expect(getFireworkLaunchDelay(TARGET + 30_000)).toBe(2_000);
     expect(getFireworkLaunchDelay(TARGET + 59_999)).toBeCloseTo(3_000, 0);
+  });
+
+  it("dispara 24 ráfagas multidireccionales a medianoche y las reduce hasta el cierre", () => {
+    expect(getFireworkBurstCount(TARGET - 1)).toBe(1);
+    expect(getFireworkBurstCount(TARGET)).toBe(24);
+    expect(getFireworkBurstCount(TARGET + 30_000)).toBe(12);
+    expect(getFireworkBurstCount(TARGET + 59_000)).toBe(1);
   });
 
   it("activa el cierre exactamente al cumplirse 00:01 en Colombia", () => {

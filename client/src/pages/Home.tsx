@@ -45,6 +45,11 @@ export function getFireworkLaunchDelay(now: number): number {
   return 1_000 + (1 - getCelebrationIntensity(now)) * 2_000;
 }
 
+export function getFireworkBurstCount(now: number): number {
+  if (now < TARGET) return 1;
+  return Math.max(1, Math.round(24 * getCelebrationIntensity(now)));
+}
+
 export function hasReachedFinalState(now: number): boolean {
   return now >= TARGET + CELEBRATION_WINDOW;
 }
@@ -83,7 +88,7 @@ function playFireworkBurst(context: AudioContext, intensity: number, output: Aud
   const level = Math.max(0, Math.min(1, intensity));
   if (level === 0) return;
   const now = context.currentTime;
-  const sampleLength = Math.ceil(context.sampleRate * 0.55);
+  const sampleLength = Math.ceil(context.sampleRate * 0.9);
   const noiseBuffer = context.createBuffer(1, sampleLength, context.sampleRate);
   const samples = noiseBuffer.getChannelData(0);
   for (let index = 0; index < sampleLength; index++) {
@@ -94,14 +99,14 @@ function playFireworkBurst(context: AudioContext, intensity: number, output: Aud
   body.buffer = noiseBuffer;
   const bodyFilter = context.createBiquadFilter();
   bodyFilter.type = "lowpass";
-  bodyFilter.frequency.setValueAtTime(1800, now);
-  bodyFilter.frequency.exponentialRampToValueAtTime(230, now + 0.42);
+  bodyFilter.frequency.setValueAtTime(2400, now);
+  bodyFilter.frequency.exponentialRampToValueAtTime(150, now + 0.82);
   const bodyGain = context.createGain();
   bodyGain.gain.setValueAtTime(0.0001, now);
-  bodyGain.gain.exponentialRampToValueAtTime(0.085 * level, now + 0.005);
-  bodyGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.48);
+  bodyGain.gain.exponentialRampToValueAtTime(0.11 * level, now + 0.005);
+  bodyGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.86);
   body.connect(bodyFilter); bodyFilter.connect(bodyGain); bodyGain.connect(output);
-  body.start(now, 0, 0.52);
+  body.start(now, 0, 0.9);
 
   const crack = context.createBufferSource();
   crack.buffer = noiseBuffer;
@@ -110,23 +115,34 @@ function playFireworkBurst(context: AudioContext, intensity: number, output: Aud
   crackFilter.frequency.value = 1900;
   const crackGain = context.createGain();
   crackGain.gain.setValueAtTime(0.0001, now);
-  crackGain.gain.exponentialRampToValueAtTime(0.045 * level, now + 0.002);
-  crackGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.075);
+  crackGain.gain.exponentialRampToValueAtTime(0.055 * level, now + 0.002);
+  crackGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.1);
   crack.connect(crackFilter); crackFilter.connect(crackGain); crackGain.connect(output);
   crack.start(now, 0, 0.09);
 
   const boom = context.createOscillator();
   boom.type = "sine";
-  boom.frequency.setValueAtTime(108, now);
-  boom.frequency.exponentialRampToValueAtTime(43, now + 0.25);
+  boom.frequency.setValueAtTime(112, now);
+  boom.frequency.exponentialRampToValueAtTime(38, now + 0.38);
   const boomGain = context.createGain();
   boomGain.gain.setValueAtTime(0.0001, now);
-  boomGain.gain.exponentialRampToValueAtTime(0.06 * level, now + 0.008);
-  boomGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.29);
+  boomGain.gain.exponentialRampToValueAtTime(0.075 * level, now + 0.008);
+  boomGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.42);
   boom.connect(boomGain); boomGain.connect(output);
-  boom.start(now); boom.stop(now + 0.3);
+  boom.start(now); boom.stop(now + 0.43);
 
-  const sparkleCount = Math.max(2, Math.round(6 * level));
+  const subBoom = context.createOscillator();
+  subBoom.type = "triangle";
+  subBoom.frequency.setValueAtTime(58 + Math.random() * 18, now);
+  subBoom.frequency.exponentialRampToValueAtTime(26, now + 0.62);
+  const subGain = context.createGain();
+  subGain.gain.setValueAtTime(0.0001, now);
+  subGain.gain.exponentialRampToValueAtTime(0.045 * level, now + 0.018);
+  subGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.68);
+  subBoom.connect(subGain); subGain.connect(output);
+  subBoom.start(now); subBoom.stop(now + 0.7);
+
+  const sparkleCount = Math.max(5, Math.round(16 * level));
   for (let index = 0; index < sparkleCount; index++) {
     const sparkle = context.createBufferSource();
     sparkle.buffer = noiseBuffer;
@@ -134,10 +150,10 @@ function playFireworkBurst(context: AudioContext, intensity: number, output: Aud
     sparkleFilter.type = "highpass";
     sparkleFilter.frequency.value = 2500 + Math.random() * 1200;
     const sparkleGain = context.createGain();
-    const start = now + 0.07 + index * 0.035 + Math.random() * 0.04;
+    const start = now + 0.08 + index * 0.03 + Math.random() * 0.18;
     sparkleGain.gain.setValueAtTime(0.0001, start);
-    sparkleGain.gain.exponentialRampToValueAtTime(0.018 * level, start + 0.003);
-    sparkleGain.gain.exponentialRampToValueAtTime(0.0001, start + 0.055);
+    sparkleGain.gain.exponentialRampToValueAtTime((0.016 + Math.random() * 0.01) * level, start + 0.003);
+    sparkleGain.gain.exponentialRampToValueAtTime(0.0001, start + 0.06 + Math.random() * 0.05);
     sparkle.connect(sparkleFilter); sparkleFilter.connect(sparkleGain); sparkleGain.connect(output);
     sparkle.start(start, Math.random() * 0.2, 0.06);
   }
@@ -161,6 +177,7 @@ function Fireworks({ enabled, intensity, time, soundEnabled, playSound }: { enab
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
     let width = 0, height = 0, frame = 0, lastLaunch = Number.NEGATIVE_INFINITY;
+    let previousTime = time;
     const particles: Array<{ x: number; y: number; vx: number; vy: number; life: number; max: number; color: string; size: number }> = [];
     const colors = ["#f7d77a", "#ffe8b0", "#ef9c6a", "#b2d8ff", "#f6a7c5"];
     const resize = () => {
@@ -170,28 +187,36 @@ function Fireworks({ enabled, intensity, time, soundEnabled, playSound }: { enab
       canvas.style.width = `${width}px`; canvas.style.height = `${height}px`;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     };
-    const burst = (intensity: number) => {
-      const x = width * (0.14 + Math.random() * 0.72);
-      const y = height * (0.12 + Math.random() * 0.43);
-      const count = getFireworkParticleCount(intensity);
-      const color = colors[Math.floor(Math.random() * colors.length)];
-      for (let i = 0; i < count; i++) {
-        const angle = Math.PI * 2 * i / count + Math.random() * 0.1;
-        const speed = 0.55 + Math.random() * (1.2 + 2.6 * intensity);
-        const max = 24 + Math.random() * (35 + 35 * intensity);
-        particles.push({ x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, life: max, max, color, size: 0.7 + Math.random() * (0.8 + 1.6 * intensity) });
+    const burst = (intensity: number, burstCount: number) => {
+      for (let burstIndex = 0; burstIndex < burstCount; burstIndex++) {
+        const x = width * (0.08 + Math.random() * 0.84);
+        const y = height * (0.08 + Math.random() * 0.58);
+        const count = getFireworkParticleCount(intensity);
+        const color = colors[Math.floor(Math.random() * colors.length)];
+        for (let i = 0; i < count; i++) {
+          const angle = Math.PI * 2 * i / count + Math.random() * 0.1;
+          const speed = 0.55 + Math.random() * (1.2 + 2.6 * intensity);
+          const max = 24 + Math.random() * (35 + 35 * intensity);
+          particles.push({ x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, life: max, max, color, size: 0.7 + Math.random() * (0.8 + 1.6 * intensity) });
+        }
+        if (soundEnabledRef.current) playSoundRef.current(intensity / Math.sqrt(burstCount));
       }
-      if (soundEnabledRef.current) playSoundRef.current(intensity);
     };
     const draw = (now: number) => {
       frame = requestAnimationFrame(draw);
       ctx.clearRect(0, 0, width, height);
       const intensity = intensityRef.current;
+      const currentTime = timeRef.current;
       if (!enabledRef.current) lastLaunch = Number.NEGATIVE_INFINITY;
       else if (!document.hidden && intensity > 0) {
-        const delay = getFireworkLaunchDelay(timeRef.current);
-        if (now - lastLaunch >= delay) { burst(intensity); lastLaunch = now; }
+        const crossedMidnight = previousTime < TARGET && currentTime >= TARGET;
+        const delay = getFireworkLaunchDelay(currentTime);
+        if (crossedMidnight || now - lastLaunch >= delay) {
+          burst(intensity, getFireworkBurstCount(currentTime));
+          lastLaunch = now;
+        }
       }
+      previousTime = currentTime;
       for (let i = particles.length - 1; i >= 0; i--) {
         const p = particles[i];
         p.x += p.vx; p.y += p.vy; p.vy += 0.026; p.vx *= 0.993; p.life -= 1;
@@ -242,7 +267,7 @@ export default function Home() {
     audioContextRef.current = context;
     if (!audioOutputRef.current) {
       const output = context.createGain();
-      output.gain.value = 4;
+      output.gain.value = 2.8;
       output.connect(context.destination);
       audioOutputRef.current = output;
     }
