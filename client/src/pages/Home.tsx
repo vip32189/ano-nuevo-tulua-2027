@@ -3,6 +3,7 @@ import { Check, FlaskConical, RefreshCw, RotateCcw, Volume2, VolumeX } from "luc
 
 const TARGET = Date.parse("2027-01-01T05:00:00.000Z");
 const CELEBRATION_WINDOW = 60_000;
+const FINAL_COUNTDOWN_WINDOW = 10_000;
 
 type SyncState = "syncing" | "internet" | "device";
 type TimeParts = { days: number; hours: number; minutes: number; seconds: number; millis: number };
@@ -18,7 +19,18 @@ export function splitTime(remainingMs: number): TimeParts {
 }
 
 export function isCelebrationTime(now: number): boolean {
-  return now >= TARGET - CELEBRATION_WINDOW && now < TARGET + CELEBRATION_WINDOW;
+  return getCelebrationIntensity(now) > 0;
+}
+
+export function getCelebrationIntensity(now: number): number {
+  if (now < TARGET - FINAL_COUNTDOWN_WINDOW || now >= TARGET + CELEBRATION_WINDOW) return 0;
+  if (now < TARGET) return 0.1 + 0.9 * (now - (TARGET - FINAL_COUNTDOWN_WINDOW)) / FINAL_COUNTDOWN_WINDOW;
+  return 1 - (now - TARGET) / CELEBRATION_WINDOW;
+}
+
+export function getFireworkLaunchDelay(now: number): number {
+  if (now < TARGET) return 100;
+  return 100 + (1 - getCelebrationIntensity(now)) * 2900;
 }
 
 export function hasReachedFinalState(now: number): boolean {
@@ -55,7 +67,9 @@ async function fetchInternetTime(): Promise<number> {
   }
 }
 
-function playFireworkBurst(context: AudioContext) {
+function playFireworkBurst(context: AudioContext, intensity: number) {
+  const level = Math.max(0, Math.min(1, intensity));
+  if (level === 0) return;
   const now = context.currentTime;
   const sampleLength = Math.ceil(context.sampleRate * 0.3);
   const noiseBuffer = context.createBuffer(1, sampleLength, context.sampleRate);
@@ -70,7 +84,7 @@ function playFireworkBurst(context: AudioContext) {
   lowpass.frequency.exponentialRampToValueAtTime(240, now + 0.26);
   const bangGain = context.createGain();
   bangGain.gain.setValueAtTime(0.0001, now);
-  bangGain.gain.exponentialRampToValueAtTime(0.1, now + 0.006);
+  bangGain.gain.exponentialRampToValueAtTime(0.1 * level, now + 0.006);
   bangGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.27);
   bang.connect(lowpass); lowpass.connect(bangGain); bangGain.connect(context.destination);
   bang.start(now, 0, 0.28);
@@ -80,12 +94,12 @@ function playFireworkBurst(context: AudioContext) {
   thump.frequency.setValueAtTime(118, now);
   thump.frequency.exponentialRampToValueAtTime(48, now + 0.16);
   const thumpGain = context.createGain();
-  thumpGain.gain.setValueAtTime(0.045, now);
+  thumpGain.gain.setValueAtTime(0.045 * level, now);
   thumpGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.18);
   thump.connect(thumpGain); thumpGain.connect(context.destination);
   thump.start(now); thump.stop(now + 0.19);
 
-  for (let index = 0; index < 5; index++) {
+  for (let index = 0; index < Math.max(1, Math.round(5 * level)); index++) {
     const pop = context.createBufferSource();
     pop.buffer = noiseBuffer;
     const highpass = context.createBiquadFilter();
@@ -93,19 +107,23 @@ function playFireworkBurst(context: AudioContext) {
     const popGain = context.createGain();
     const start = now + 0.035 + index * 0.03 + Math.random() * 0.045;
     popGain.gain.setValueAtTime(0.0001, start);
-    popGain.gain.exponentialRampToValueAtTime(0.025, start + 0.002);
+    popGain.gain.exponentialRampToValueAtTime(0.025 * level, start + 0.002);
     popGain.gain.exponentialRampToValueAtTime(0.0001, start + 0.02);
     pop.connect(highpass); highpass.connect(popGain); popGain.connect(context.destination);
     pop.start(start, Math.random() * 0.2, 0.024);
   }
 }
 
-function Fireworks({ enabled, soundEnabled, playSound }: { enabled: boolean; soundEnabled: boolean; playSound: () => void }) {
+function Fireworks({ enabled, intensity, time, soundEnabled, playSound }: { enabled: boolean; intensity: number; time: number; soundEnabled: boolean; playSound: (intensity: number) => void }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const enabledRef = useRef(enabled);
+  const intensityRef = useRef(intensity);
+  const timeRef = useRef(time);
   const soundEnabledRef = useRef(soundEnabled);
   const playSoundRef = useRef(playSound);
   useEffect(() => { enabledRef.current = enabled; }, [enabled]);
+  useEffect(() => { intensityRef.current = intensity; }, [intensity]);
+  useEffect(() => { timeRef.current = time; }, [time]);
   useEffect(() => { soundEnabledRef.current = soundEnabled; }, [soundEnabled]);
   useEffect(() => { playSoundRef.current = playSound; }, [playSound]);
   useEffect(() => {
@@ -113,7 +131,7 @@ function Fireworks({ enabled, soundEnabled, playSound }: { enabled: boolean; sou
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
-    let width = 0, height = 0, frame = 0, lastLaunch = 0;
+    let width = 0, height = 0, frame = 0, lastLaunch = Number.NEGATIVE_INFINITY;
     const particles: Array<{ x: number; y: number; vx: number; vy: number; life: number; max: number; color: string; size: number }> = [];
     const colors = ["#f7d77a", "#ffe8b0", "#ef9c6a", "#b2d8ff", "#f6a7c5"];
     const resize = () => {
@@ -123,29 +141,34 @@ function Fireworks({ enabled, soundEnabled, playSound }: { enabled: boolean; sou
       canvas.style.width = `${width}px`; canvas.style.height = `${height}px`;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     };
-    const burst = () => {
+    const burst = (intensity: number) => {
       const x = width * (0.14 + Math.random() * 0.72);
       const y = height * (0.12 + Math.random() * 0.43);
-      const count = 48 + Math.floor(Math.random() * 35);
+      const count = 10 + Math.round(90 * intensity) + Math.floor(Math.random() * (1 + 18 * intensity));
       const color = colors[Math.floor(Math.random() * colors.length)];
       for (let i = 0; i < count; i++) {
         const angle = Math.PI * 2 * i / count + Math.random() * 0.1;
-        const speed = 1 + Math.random() * 3.6;
-        const max = 48 + Math.random() * 46;
-        particles.push({ x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, life: max, max, color, size: 1 + Math.random() * 1.8 });
+        const speed = 0.55 + Math.random() * (1.2 + 2.6 * intensity);
+        const max = 24 + Math.random() * (35 + 35 * intensity);
+        particles.push({ x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, life: max, max, color, size: 0.7 + Math.random() * (0.8 + 1.6 * intensity) });
       }
-      if (soundEnabledRef.current) playSoundRef.current();
+      if (soundEnabledRef.current) playSoundRef.current(intensity);
     };
     const draw = (now: number) => {
       frame = requestAnimationFrame(draw);
       ctx.clearRect(0, 0, width, height);
-      if (enabledRef.current && !document.hidden && now - lastLaunch > 1050 + Math.random() * 550) { burst(); lastLaunch = now; }
+      const intensity = intensityRef.current;
+      if (!enabledRef.current) lastLaunch = Number.NEGATIVE_INFINITY;
+      else if (!document.hidden && intensity > 0) {
+        const delay = getFireworkLaunchDelay(timeRef.current);
+        if (now - lastLaunch >= delay) { burst(intensity); lastLaunch = now; }
+      }
       for (let i = particles.length - 1; i >= 0; i--) {
         const p = particles[i];
         p.x += p.vx; p.y += p.vy; p.vy += 0.026; p.vx *= 0.993; p.life -= 1;
         if (p.life <= 0) { particles.splice(i, 1); continue; }
-        ctx.globalAlpha = Math.min(1, p.life / 17) * Math.min(1, p.life / p.max * 2.3);
-        ctx.fillStyle = p.color; ctx.shadowBlur = 9; ctx.shadowColor = p.color;
+        ctx.globalAlpha = Math.min(1, p.life / 17) * Math.min(1, p.life / p.max * 2.3) * (0.15 + intensity * 0.85);
+        ctx.fillStyle = p.color; ctx.shadowBlur = 3 + intensity * 6; ctx.shadowColor = p.color;
         ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2); ctx.fill();
       }
       ctx.globalAlpha = 1; ctx.shadowBlur = 0;
@@ -170,13 +193,13 @@ export default function Home() {
   const [soundEnabled, setSoundEnabled] = useState(false);
   const [soundAvailable, setSoundAvailable] = useState(true);
   const [testing, setTesting] = useState(false);
-  const [simulatedNow, setSimulatedNow] = useState(TARGET - 60_000);
-  const [manualText, setManualText] = useState("2026-12-31T23:59:00");
+  const [simulatedNow, setSimulatedNow] = useState(TARGET - FINAL_COUNTDOWN_WINDOW);
+  const [manualText, setManualText] = useState("2026-12-31T23:59:50");
   const [showTest, setShowTest] = useState(false);
   const audioContextRef = useRef<AudioContext | null>(null);
-  const playSound = useCallback(() => {
+  const playSound = useCallback((intensity: number) => {
     const context = audioContextRef.current;
-    if (context?.state === "running") playFireworkBurst(context);
+    if (context?.state === "running") playFireworkBurst(context, intensity);
   }, []);
   const toggleSound = useCallback(() => {
     if (soundEnabled) { setSoundEnabled(false); return; }
@@ -209,6 +232,7 @@ export default function Home() {
 
   const now = testing ? simulatedNow : realNow + offset;
   const celebration = isCelebrationTime(now);
+  const fireworkIntensity = getCelebrationIntensity(now);
   const finished = hasReachedFinalState(now);
   const countdown = splitTime(TARGET - now);
   const parts = [
@@ -231,7 +255,7 @@ export default function Home() {
   if (finished) return <main className="final-screen" aria-label="Fin de la cuenta regresiva" />;
 
   return <main className={`celebration-page${celebration ? " is-celebration" : ""}`}>
-    <Fireworks enabled={celebration} soundEnabled={soundEnabled} playSound={playSound} />
+    <Fireworks enabled={celebration} intensity={fireworkIntensity} time={now} soundEnabled={soundEnabled} playSound={playSound} />
     <div className="sky-glow sky-glow-one" /><div className="sky-glow sky-glow-two" />
     <header className="topbar">
       <a className="wordmark" href="#inicio" aria-label="Cuenta regresiva 2027"><span className="brand-mark" aria-hidden="true">✦</span></a>
@@ -264,10 +288,10 @@ export default function Home() {
       <div className="test-heading"><span><FlaskConical size={14} /> SIMULACIÓN</span><button aria-label="Cerrar modo prueba" onClick={() => setShowTest(false)}>×</button></div>
       <p>Ensaya los instantes sin modificar el reloj del dispositivo.</p>
       <div className="preset-row">
-        <button onClick={() => setPreset(-60_000)}>−60 s</button><button onClick={() => setPreset(0)}>00:00</button><button onClick={() => setPreset(59_999)}>+59,999 s</button><button onClick={() => setPreset(60_000)}>+60 s</button>
+        <button onClick={() => setPreset(-FINAL_COUNTDOWN_WINDOW)}>−10 s</button><button onClick={() => setPreset(0)}>00:00</button><button onClick={() => setPreset(59_999)}>+59,999 s</button><button onClick={() => setPreset(60_000)}>+60 s</button>
       </div>
       <div className="custom-time"><input type="datetime-local" value={manualText} onChange={(event) => setManualText(event.target.value)} aria-label="Hora simulada de Colombia, UTC menos cinco" /><button onClick={submitManual}>Aplicar</button></div>
-      <div className="test-actions"><label className="simulation-check"><input type="checkbox" checked={testing} onChange={(event) => { setTesting(event.target.checked); if (event.target.checked) setSimulatedNow(TARGET - 60_000); }} /><span><Check size={12} /> Reloj simulado</span></label><button onClick={exitTest} className="reset-button"><RotateCcw size={12} /> Hora real</button></div>
+      <div className="test-actions"><label className="simulation-check"><input type="checkbox" checked={testing} onChange={(event) => { setTesting(event.target.checked); if (event.target.checked) setSimulatedNow(TARGET - FINAL_COUNTDOWN_WINDOW); }} /><span><Check size={12} /> Reloj simulado</span></label><button onClick={exitTest} className="reset-button"><RotateCcw size={12} /> Hora real</button></div>
     </aside>}
   </main>;
 }

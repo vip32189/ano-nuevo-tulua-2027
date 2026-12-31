@@ -1,23 +1,38 @@
 import { describe, expect, it } from "vitest";
-import { hasReachedFinalState, isCelebrationTime, splitTime } from "./Home";
+import { getCelebrationIntensity, getFireworkLaunchDelay, hasReachedFinalState, isCelebrationTime, splitTime } from "./Home";
 
 const TARGET = Date.parse("2027-01-01T05:00:00.000Z");
 
-describe("cuenta regresiva de Tuluá 2027", () => {
+describe("cuenta regresiva de Año Nuevo 2027", () => {
   it("divide el tiempo restante con precisión de milisegundos", () => {
     expect(splitTime(90_061_234)).toEqual({ days: 0, hours: 0, minutes: 1, seconds: 30, millis: 234 });
     expect(splitTime(86_400_000 + 1)).toEqual({ days: 1, hours: 0, minutes: 0, seconds: 0, millis: 1 });
   });
 
-  it("incluye el minuto previo y posterior hasta el instante de cierre a las 00:01", () => {
-    expect(isCelebrationTime(TARGET - 60_000)).toBe(true);
+  it("inicia los fuegos diez segundos antes y termina al llegar a 00:01", () => {
+    expect(isCelebrationTime(TARGET - 10_001)).toBe(false);
+    expect(isCelebrationTime(TARGET - 10_000)).toBe(true);
+    expect(isCelebrationTime(TARGET - 60_000)).toBe(false);
     expect(isCelebrationTime(TARGET)).toBe(true);
     expect(isCelebrationTime(TARGET + 59_999)).toBe(true);
+    expect(isCelebrationTime(TARGET + 60_000)).toBe(false);
   });
 
-  it("no celebra antes de −60 s ni después de +60 s", () => {
-    expect(isCelebrationTime(TARGET - 60_001)).toBe(false);
-    expect(isCelebrationTime(TARGET + 60_000)).toBe(false);
+  it("crece hasta intensidad máxima a medianoche y decae durante el minuto posterior", () => {
+    expect(getCelebrationIntensity(TARGET - 10_001)).toBe(0);
+    expect(getCelebrationIntensity(TARGET - 10_000)).toBeCloseTo(0.1, 10);
+    expect(getCelebrationIntensity(TARGET - 5_000)).toBeCloseTo(0.55, 10);
+    expect(getCelebrationIntensity(TARGET)).toBe(1);
+    expect(getCelebrationIntensity(TARGET + 30_000)).toBeCloseTo(0.5, 10);
+    expect(getCelebrationIntensity(TARGET + 59_999)).toBeCloseTo(1 / 60_000, 10);
+    expect(getCelebrationIntensity(TARGET + 60_000)).toBe(0);
+  });
+
+  it("lanza diez ráfagas por segundo en el crescendo y reduce el ritmo después", () => {
+    expect(getFireworkLaunchDelay(TARGET - 5_000)).toBe(100);
+    expect(getFireworkLaunchDelay(TARGET)).toBe(100);
+    expect(getFireworkLaunchDelay(TARGET + 30_000)).toBe(1_550);
+    expect(getFireworkLaunchDelay(TARGET + 59_999)).toBeCloseTo(3_000, 0);
   });
 
   it("activa el cierre exactamente al cumplirse 00:01 en Colombia", () => {

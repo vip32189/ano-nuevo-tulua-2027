@@ -6,7 +6,7 @@ Una página festiva, responsive y pública para recibir el año 2027 en Colombia
 ## Requisitos funcionales
 - Mostrar la cuenta regresiva hasta `2027-01-01 00:00:00` en la zona `America/Bogota` y UTC−05:00, con milisegundos.
 - Sincronizar el reloj con la Hora Legal de Colombia del Instituto Nacional de Metrología (INM); indicar si está sincronizado o si se utiliza el reloj local como respaldo. Mostrar el desfase estimado y cuándo se sincronizó por última vez cuando se disponga de ellos.
-- Ejecutar animaciones y fuegos artificiales desde el minuto anterior al cambio de año hasta el minuto posterior, ambos extremos incluidos.
+- No lanzar fuegos antes de los últimos 10 segundos; desde `00:00:10` emitir 10 ráfagas por segundo con intensidad creciente hasta el máximo exacto a `00:00:00.000`; después reducir intensidad y frecuencia hasta el cierre a `00:01:00.000`.
 - Acompañar los fuegos con sonido breve y discreto, activable y silenciable desde un control del encabezado; iniciar silenciado y solicitar una pulsación antes de reproducir audio, por las políticas de los navegadores.
 - Ofrecer un modo de prueba con hora simulada seleccionable que no modifique el reloj ni la configuración del dispositivo. Permitir volver a la hora real.
 - Al llegar a `2027-01-01 00:01:00` mostrar una pantalla de cierre/autodestrucción limitada a la pestaña/página. No eliminar archivos, datos, historial ni afectar el sistema.
@@ -18,7 +18,7 @@ Una página festiva, responsive y pública para recibir el año 2027 en Colombia
 - Explicar que la precisión de pantalla se actualiza en el navegador y depende de la red, el dispositivo y la disponibilidad de la fuente oficial.
 
 ## Pruebas de aceptación
-- Comprobar cálculo a −60 s, 0, +59.999 s y +60 s respecto de la medianoche objetivo mediante reloj simulado/pruebas de software, sin cambiar el reloj del equipo; el cierre inicia exactamente a +60 s (00:01).
+- Comprobar cálculo a −10 s, 0, +59.999 s y +60 s respecto de la medianoche objetivo mediante reloj simulado/pruebas de software, sin cambiar el reloj del equipo; el cierre inicia exactamente a +60 s (00:01).
 - Comprobar correctamente el cálculo de zona horaria UTC−05:00 y del formato de días/horas/minutos/segundos/milisegundos.
-- Verificar fuegos/animaciones desde −60 s hasta justo antes de +60 s, y pantalla final desde +60 s.
+- Verificar que no haya fuegos antes de −10 s, que aumenten hasta el pico a medianoche, que disminuyan durante el minuto posterior y que aparezca la pantalla final desde +60 s.
 - Ejecutar typecheck, pruebas unitarias y build estático; comprobar el manifiesto de rutas y respuesta HTTP de la página.
