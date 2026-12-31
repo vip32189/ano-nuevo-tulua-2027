@@ -1,4 +1,4 @@
-# Requisitos — Año Nuevo en Tuluá 2027
+# Requisitos — Recibimos el 2027
 
 ## Objetivo
 Una página festiva, responsive y pública para recibir el año 2027 en Colombia, con una interfaz genérica sin nombre de ciudad.
@@ -7,12 +7,13 @@ Una página festiva, responsive y pública para recibir el año 2027 en Colombia
 - Mostrar la cuenta regresiva hasta `2027-01-01 00:00:00` en la zona `America/Bogota` y UTC−05:00, con milisegundos.
 - Sincronizar el reloj con la Hora Legal de Colombia del Instituto Nacional de Metrología (INM); indicar si está sincronizado o si se utiliza el reloj local como respaldo. Mostrar el desfase estimado y cuándo se sincronizó por última vez cuando se disponga de ellos.
 - Ejecutar animaciones y fuegos artificiales desde el minuto anterior al cambio de año hasta el minuto posterior, ambos extremos incluidos.
+- Acompañar los fuegos con sonido breve y discreto, activable y silenciable desde un control del encabezado; iniciar silenciado y solicitar una pulsación antes de reproducir audio, por las políticas de los navegadores.
 - Ofrecer un modo de prueba con hora simulada seleccionable que no modifique el reloj ni la configuración del dispositivo. Permitir volver a la hora real.
 - Al llegar a `2027-01-01 00:01:00` mostrar una pantalla de cierre/autodestrucción limitada a la pestaña/página. No eliminar archivos, datos, historial ni afectar el sistema.
 - Alojamiento estático en GitHub Pages, sin backend.
 
 ## Requisitos de experiencia
-- La vista principal solo presenta el estado de sincronización, el encabezado «Tuluá recibe el 2027» y la cuenta regresiva; controles de prueba permanecen discretos y ocultos hasta abrirlos.
+- La vista principal presenta el estado de sincronización, el encabezado «Recibimos el 2027» y la cuenta regresiva; los controles de sonido y de prueba se mantienen como iconos discretos en el encabezado.
 - Mantener el diseño nocturno festivo con énfasis dorado, adaptación a móvil/escritorio y opción de movimiento reducido.
 - Explicar que la precisión de pantalla se actualiza en el navegador y depende de la red, el dispositivo y la disponibilidad de la fuente oficial.
 

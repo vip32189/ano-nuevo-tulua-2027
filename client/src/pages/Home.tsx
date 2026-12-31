@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Check, FlaskConical, RefreshCw, RotateCcw } from "lucide-react";
+import { Check, FlaskConical, RefreshCw, RotateCcw, Volume2, VolumeX } from "lucide-react";
 
 const TARGET = Date.parse("2027-01-01T05:00:00.000Z");
 const CELEBRATION_WINDOW = 60_000;
 
 type SyncState = "syncing" | "internet" | "device";
 type TimeParts = { days: number; hours: number; minutes: number; seconds: number; millis: number };
+type WindowWithWebkitAudio = Window & { webkitAudioContext?: typeof AudioContext };
 
 export function splitTime(remainingMs: number): TimeParts {
   const total = Math.max(0, Math.floor(remainingMs));
@@ -54,10 +55,59 @@ async function fetchInternetTime(): Promise<number> {
   }
 }
 
-function Fireworks({ enabled }: { enabled: boolean }) {
+function playFireworkBurst(context: AudioContext) {
+  const now = context.currentTime;
+  const sampleLength = Math.ceil(context.sampleRate * 0.3);
+  const noiseBuffer = context.createBuffer(1, sampleLength, context.sampleRate);
+  const samples = noiseBuffer.getChannelData(0);
+  for (let index = 0; index < sampleLength; index++) samples[index] = (Math.random() * 2 - 1) * (1 - index / sampleLength);
+
+  const bang = context.createBufferSource();
+  bang.buffer = noiseBuffer;
+  const lowpass = context.createBiquadFilter();
+  lowpass.type = "lowpass";
+  lowpass.frequency.setValueAtTime(2200, now);
+  lowpass.frequency.exponentialRampToValueAtTime(240, now + 0.26);
+  const bangGain = context.createGain();
+  bangGain.gain.setValueAtTime(0.0001, now);
+  bangGain.gain.exponentialRampToValueAtTime(0.1, now + 0.006);
+  bangGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.27);
+  bang.connect(lowpass); lowpass.connect(bangGain); bangGain.connect(context.destination);
+  bang.start(now, 0, 0.28);
+
+  const thump = context.createOscillator();
+  thump.type = "sine";
+  thump.frequency.setValueAtTime(118, now);
+  thump.frequency.exponentialRampToValueAtTime(48, now + 0.16);
+  const thumpGain = context.createGain();
+  thumpGain.gain.setValueAtTime(0.045, now);
+  thumpGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.18);
+  thump.connect(thumpGain); thumpGain.connect(context.destination);
+  thump.start(now); thump.stop(now + 0.19);
+
+  for (let index = 0; index < 5; index++) {
+    const pop = context.createBufferSource();
+    pop.buffer = noiseBuffer;
+    const highpass = context.createBiquadFilter();
+    highpass.type = "highpass"; highpass.frequency.value = 1700;
+    const popGain = context.createGain();
+    const start = now + 0.035 + index * 0.03 + Math.random() * 0.045;
+    popGain.gain.setValueAtTime(0.0001, start);
+    popGain.gain.exponentialRampToValueAtTime(0.025, start + 0.002);
+    popGain.gain.exponentialRampToValueAtTime(0.0001, start + 0.02);
+    pop.connect(highpass); highpass.connect(popGain); popGain.connect(context.destination);
+    pop.start(start, Math.random() * 0.2, 0.024);
+  }
+}
+
+function Fireworks({ enabled, soundEnabled, playSound }: { enabled: boolean; soundEnabled: boolean; playSound: () => void }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const enabledRef = useRef(enabled);
+  const soundEnabledRef = useRef(soundEnabled);
+  const playSoundRef = useRef(playSound);
   useEffect(() => { enabledRef.current = enabled; }, [enabled]);
+  useEffect(() => { soundEnabledRef.current = soundEnabled; }, [soundEnabled]);
+  useEffect(() => { playSoundRef.current = playSound; }, [playSound]);
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -84,6 +134,7 @@ function Fireworks({ enabled }: { enabled: boolean }) {
         const max = 48 + Math.random() * 46;
         particles.push({ x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, life: max, max, color, size: 1 + Math.random() * 1.8 });
       }
+      if (soundEnabledRef.current) playSoundRef.current();
     };
     const draw = (now: number) => {
       frame = requestAnimationFrame(draw);
@@ -116,10 +167,30 @@ export default function Home() {
   const [realNow, setRealNow] = useState(() => Date.now());
   const [offset, setOffset] = useState(0);
   const [syncState, setSyncState] = useState<SyncState>("syncing");
+  const [soundEnabled, setSoundEnabled] = useState(false);
+  const [soundAvailable, setSoundAvailable] = useState(true);
   const [testing, setTesting] = useState(false);
   const [simulatedNow, setSimulatedNow] = useState(TARGET - 60_000);
   const [manualText, setManualText] = useState("2026-12-31T23:59:00");
   const [showTest, setShowTest] = useState(false);
+  const audioContextRef = useRef<AudioContext | null>(null);
+  const playSound = useCallback(() => {
+    const context = audioContextRef.current;
+    if (context?.state === "running") playFireworkBurst(context);
+  }, []);
+  const toggleSound = useCallback(() => {
+    if (soundEnabled) { setSoundEnabled(false); return; }
+    const AudioContextClass = window.AudioContext || (window as WindowWithWebkitAudio).webkitAudioContext;
+    if (!AudioContextClass) { setSoundAvailable(false); return; }
+    const context = audioContextRef.current ?? new AudioContextClass();
+    audioContextRef.current = context;
+    setSoundEnabled(true);
+    void context.resume().catch(() => { setSoundEnabled(false); setSoundAvailable(false); });
+  }, [soundEnabled]);
+  useEffect(() => () => {
+    const context = audioContextRef.current;
+    if (context && context.state !== "closed") void context.close();
+  }, []);
   const sync = useCallback(async () => {
     setSyncState("syncing");
     try {
@@ -160,7 +231,7 @@ export default function Home() {
   if (finished) return <main className="final-screen" aria-label="Fin de la cuenta regresiva" />;
 
   return <main className={`celebration-page${celebration ? " is-celebration" : ""}`}>
-    <Fireworks enabled={celebration} />
+    <Fireworks enabled={celebration} soundEnabled={soundEnabled} playSound={playSound} />
     <div className="sky-glow sky-glow-one" /><div className="sky-glow sky-glow-two" />
     <header className="topbar">
       <a className="wordmark" href="#inicio" aria-label="Cuenta regresiva 2027"><span className="brand-mark" aria-hidden="true">✦</span></a>
@@ -169,6 +240,11 @@ export default function Home() {
           <span className={`sync-dot ${syncState}`} />
           <span>{syncState === "internet" ? "HORA SINCRONIZADA" : syncState === "syncing" ? "SINCRONIZANDO" : "HORA LOCAL"}</span>
           <RefreshCw size={13} className={syncState === "syncing" ? "spin" : ""} />
+        </button>
+        <button className="sound-toggle" onClick={toggleSound} disabled={!soundAvailable} aria-pressed={soundEnabled}
+          aria-label={soundEnabled ? "Silenciar fuegos artificiales" : "Activar sonido de los fuegos artificiales"}
+          title={!soundAvailable ? "Audio no disponible en este navegador" : soundEnabled ? "Silenciar fuegos" : "Activar sonido de los fuegos"}>
+          {soundEnabled ? <Volume2 size={14} /> : <VolumeX size={14} />}
         </button>
         <button className="test-trigger" onClick={() => setShowTest((value) => !value)} aria-label="Abrir modo de prueba" title="Modo de prueba"><FlaskConical size={14} /></button>
       </div>
