@@ -79,7 +79,7 @@ async function fetchInternetTime(): Promise<number> {
   }
 }
 
-function playFireworkBurst(context: AudioContext, intensity: number) {
+function playFireworkBurst(context: AudioContext, intensity: number, output: AudioNode) {
   const level = Math.max(0, Math.min(1, intensity));
   if (level === 0) return;
   const now = context.currentTime;
@@ -100,7 +100,7 @@ function playFireworkBurst(context: AudioContext, intensity: number) {
   bodyGain.gain.setValueAtTime(0.0001, now);
   bodyGain.gain.exponentialRampToValueAtTime(0.085 * level, now + 0.005);
   bodyGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.48);
-  body.connect(bodyFilter); bodyFilter.connect(bodyGain); bodyGain.connect(context.destination);
+  body.connect(bodyFilter); bodyFilter.connect(bodyGain); bodyGain.connect(output);
   body.start(now, 0, 0.52);
 
   const crack = context.createBufferSource();
@@ -112,7 +112,7 @@ function playFireworkBurst(context: AudioContext, intensity: number) {
   crackGain.gain.setValueAtTime(0.0001, now);
   crackGain.gain.exponentialRampToValueAtTime(0.045 * level, now + 0.002);
   crackGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.075);
-  crack.connect(crackFilter); crackFilter.connect(crackGain); crackGain.connect(context.destination);
+  crack.connect(crackFilter); crackFilter.connect(crackGain); crackGain.connect(output);
   crack.start(now, 0, 0.09);
 
   const boom = context.createOscillator();
@@ -123,7 +123,7 @@ function playFireworkBurst(context: AudioContext, intensity: number) {
   boomGain.gain.setValueAtTime(0.0001, now);
   boomGain.gain.exponentialRampToValueAtTime(0.06 * level, now + 0.008);
   boomGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.29);
-  boom.connect(boomGain); boomGain.connect(context.destination);
+  boom.connect(boomGain); boomGain.connect(output);
   boom.start(now); boom.stop(now + 0.3);
 
   const sparkleCount = Math.max(2, Math.round(6 * level));
@@ -138,7 +138,7 @@ function playFireworkBurst(context: AudioContext, intensity: number) {
     sparkleGain.gain.setValueAtTime(0.0001, start);
     sparkleGain.gain.exponentialRampToValueAtTime(0.018 * level, start + 0.003);
     sparkleGain.gain.exponentialRampToValueAtTime(0.0001, start + 0.055);
-    sparkle.connect(sparkleFilter); sparkleFilter.connect(sparkleGain); sparkleGain.connect(context.destination);
+    sparkle.connect(sparkleFilter); sparkleFilter.connect(sparkleGain); sparkleGain.connect(output);
     sparkle.start(start, Math.random() * 0.2, 0.06);
   }
 }
@@ -228,9 +228,11 @@ export default function Home() {
   const [showTest, setShowTest] = useState(false);
   const playbackStartRef = useRef<number | null>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
+  const audioOutputRef = useRef<GainNode | null>(null);
   const playSound = useCallback((intensity: number) => {
     const context = audioContextRef.current;
-    if (context?.state === "running") playFireworkBurst(context, intensity);
+    const output = audioOutputRef.current;
+    if (context?.state === "running" && output) playFireworkBurst(context, intensity, output);
   }, []);
   const toggleSound = useCallback(() => {
     if (soundEnabled) { setSoundEnabled(false); return; }
@@ -238,6 +240,12 @@ export default function Home() {
     if (!AudioContextClass) { setSoundAvailable(false); return; }
     const context = audioContextRef.current ?? new AudioContextClass();
     audioContextRef.current = context;
+    if (!audioOutputRef.current) {
+      const output = context.createGain();
+      output.gain.value = 4;
+      output.connect(context.destination);
+      audioOutputRef.current = output;
+    }
     setSoundEnabled(true);
     void context.resume().catch(() => { setSoundEnabled(false); setSoundAvailable(false); });
   }, [soundEnabled]);
