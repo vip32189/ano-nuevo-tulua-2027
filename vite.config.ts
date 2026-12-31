@@ -172,7 +172,7 @@ const plugins = [vitePluginPublicPlatformConfig(), react(), tailwindcss(), jsxLo
 
 export default defineConfig({
   plugins,
-  base: "./",
+  base: process.env.GITHUB_ACTIONS === "true" ? "/ano-nuevo-tulua-2027/" : "/",
   resolve: {
     alias: {
       "@": path.resolve(import.meta.dirname, "client", "src"),
