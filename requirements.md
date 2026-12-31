@@ -12,8 +12,8 @@ Una página festiva, responsive y pública para recibir el año 2027 desde Tulu�
 - Alojamiento estático en GitHub Pages, sin backend.
 
 ## Requisitos de experiencia
-- Interfaz en español, diseño nocturno festivo con énfasis dorado y contrastes accesibles.
-- Responsive en móvil y escritorio, contadores claramente legibles, animaciones con opción de movimiento reducido.
+- La vista principal solo presenta el estado de sincronización, el encabezado «Tuluá recibe el 2027» y la cuenta regresiva; controles de prueba permanecen discretos y ocultos hasta abrirlos.
+- Mantener el diseño nocturno festivo con énfasis dorado, adaptación a móvil/escritorio y opción de movimiento reducido.
 - Explicar que la precisión de pantalla se actualiza en el navegador y depende de la red, el dispositivo y la disponibilidad de la fuente oficial.
 
 ## Pruebas de aceptación
