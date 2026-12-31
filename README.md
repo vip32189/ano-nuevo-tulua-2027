@@ -1,14 +1,23 @@
-# Año Nuevo en Tuluá 2027
+# Tuluá recibe el 2027
 
-React / Express / tRPC / Drizzle starter, adapted from the Sandbox web-db-user template.
+Cuenta regresiva festiva para recibir el 1 de enero de 2027 en Tuluá, Valle del Cauca. Interfaz React + TypeScript + Vite, sin backend ni datos del usuario.
 
-- `pnpm dev`: development server; honors `PORT` (default 3000).
-- `pnpm build` / `pnpm start`: build and serve `dist/index.js` and `dist/public/`.
-- `pnpm db:migrate`: apply checked-in migrations. `pnpm db:push`: generate and apply new schema changes.
-- `pnpm check` / `pnpm test`: types and application tests.
+## Desarrollo, pruebas y build
 
-Start with the Webdev skill's default-template guide. Platform login, storage, payments and service contracts live in its shared references; read the relevant capability before extending its helper.
+```sh
+pnpm install --frozen-lockfile
+pnpm dev:static
+pnpm test
+pnpm check
+pnpm build:static
+```
 
-`server/_core/publicConfig.ts` exposes only named public runtime values. Private keys stay server-side. The platform serves managed `/manus-storage/` assets; the application does not register a second proxy.
+## GitHub Pages
 
-Platform configuration is readable and editable through `webdev.config`. Default settings are initial values, not enforced constraints. The agent may modify the files, commands and configuration or follow the flexible guide for another stack.
+El workflow `.github/workflows/pages.yml` construye y despliega `dist/public` al hacer push a `main`. En la configuración del repositorio, elegir **Settings → Pages → Build and deployment → GitHub Actions**. Al terminar el primer workflow, GitHub mostrará la URL del sitio.
+
+## Hora legal y precisión
+
+El reloj oficial del Instituto Nacional de Metrología (INM) está disponible desde el control «Hora legal INM» como widget oficial de referencia. El INM no concede CORS para leer su endpoint horario desde otro dominio, así que una página estática de GitHub Pages no puede extraer esa lectura directamente ni abrir una conexión NTP desde JavaScript. Por eso el contador consulta una referencia horaria de Internet (no es una fuente certificada por INM) y cae al reloj del dispositivo si la API no está disponible. La cifra de milisegundos es la resolución de presentación del navegador; no representa exactitud metrológica ni garantiza sincronización submilisegundo.
+
+El modo de prueba simula la fecha exclusivamente dentro de la página. A las 00:01, el estado final es un cierre visual local: no elimina archivos, datos ni modifica el dispositivo.
