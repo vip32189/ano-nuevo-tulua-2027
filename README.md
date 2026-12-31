@@ -1,6 +1,6 @@
-# Tuluá recibe el 2027
+# Recibimos el 2027
 
-Cuenta regresiva festiva para recibir el 1 de enero de 2027 en Tuluá, Valle del Cauca. Interfaz React + TypeScript + Vite, sin backend ni datos del usuario.
+Cuenta regresiva festiva para recibir el 1 de enero de 2027 en Colombia. Interfaz React + TypeScript + Vite, sin backend ni datos del usuario.
 
 ## Desarrollo, pruebas y build
 

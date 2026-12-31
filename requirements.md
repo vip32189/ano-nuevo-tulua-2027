@@ -1,7 +1,7 @@
 # Requisitos — Año Nuevo en Tuluá 2027
 
 ## Objetivo
-Una página festiva, responsive y pública para recibir el año 2027 desde Tuluá, Valle del Cauca, Colombia.
+Una página festiva, responsive y pública para recibir el año 2027 en Colombia, con una interfaz genérica sin nombre de ciudad.
 
 ## Requisitos funcionales
 - Mostrar la cuenta regresiva hasta `2027-01-01 00:00:00` en la zona `America/Bogota` y UTC−05:00, con milisegundos.

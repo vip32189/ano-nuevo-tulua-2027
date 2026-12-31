@@ -1,20 +1,14 @@
 # Arquitectura y diseño
 
 ## Arquitectura
-- Aplicación web estática con React 19, TypeScript, Vite y Canvas 2D sobre el starter `web-db-user`; solo se usa el modo estático. No requiere Express, base de datos, login ni secretos.
-- Vite construye recursos relativos para que funcione tanto en Preview en raíz como bajo una ruta de proyecto de GitHub Pages. GitHub Actions publica `dist/` en Pages desde `main`.
-- La hora legal oficial se toma del widget web de INM (`https://horalegalnueva.inm.gov.co/widget.html` o el widget compacto `/inm/`) con consulta de sincronización inocua desde cliente, previa comprobación de accesibilidad/CORS. Como un navegador no puede implementar NTP directamente ni inferir UTC a partir de un widget cruzado sin permiso, consultar el sitio oficial como referencia y usar una fuente HTTP de hora de terceros como alternativa si está disponible; documentar la fuente y distinguir el fallback local. Evitar declarar exactitud submilisegundo que navegador/red no pueden garantizar.
-- Recalcular el objetivo de tiempo con `Date.now()` y un offset estimado; usar `requestAnimationFrame` para presentar milisegundos. La cuenta objetivo es 2027-01-01T00:00:00-05:00 (2027-01-01T05:00:00Z). Mantener la zona `America/Bogota` explícita.
-- Fuente única de tiempo simulado para UI, transiciones de estado y fuegos; controles manuales no afectan el reloj del sistema.
-- Canvas adaptable para fuegos artificiales, pausa/limitación de partículas cuando el tab está en segundo plano y respeto de `prefers-reduced-motion`.
-- El modo final cubre el viewport en esta pestaña y declara claramente cierre local; no borra nada fuera del documento.
+- Aplicación web estática con React 19, TypeScript, Vite y Canvas 2D; sin backend, base de datos, login ni secretos.
+- Vite construye recursos relativos para funcionar en la vista previa y bajo la ruta de proyecto de GitHub Pages. GitHub Actions publica `dist/public` desde `main`.
+- Referencia oficial consultada: Hora Legal del INM, https://horalegal.inm.gov.co/; widget oficial https://horalegalnueva.inm.gov.co/widget.html y https://horalegalnueva.inm.gov.co/inm/; dominios NTP publicados por el INM: `ntp1.inm.gov.co` y `ntp2.inm.gov.co`. La página del INM no incluye una cabecera `Access-Control-Allow-Origin` que permita leer su reloj desde GitHub Pages; un navegador tampoco implementa NTP directamente. La interfaz intenta los servicios HTTP `https://worldtimeapi.org/api/timezone/America/Bogota` y `https://timeapi.io/api/Time/current/zone?timeZone=America%2FBogota`, e indica si cae al reloj del dispositivo; estas fuentes de Internet no están certificadas por el INM.
+- El destino es `2027-01-01T00:00:00-05:00` (`2027-01-01T05:00:00Z`) en la zona `America/Bogota`. El navegador calcula el contador con `Date.now()` y un offset estimado, y presenta milisegundos mediante `requestAnimationFrame`; no se promete exactitud metrológica ni submilisegundo.
+- Los tiempos simulados alimentan contador, transiciones y fuegos sin alterar el reloj del equipo. El estado final aparece al cumplirse 00:01 y solo afecta a la vista.
+- El canvas limita el trabajo de partículas en segundo plano y respeta `prefers-reduced-motion`.
 
-## Diseño aprobado
-- **Movimiento:** celebración nocturna de fin de año con visual editorial, serif elegante para titulares y números tabulares de estética relojera.
-- **Principios:** precisión legible; celebración dinámica sin tapar el contador; móvil primero; transparencia sobre sincronización y precisión real.
-- **Color:** negro índigo y azul profundo para cielo; oro champaña como color de marca; acentos cálidos de fuegos.
-- **Disposición:** composición vertical cinematográfica con ubicación/estado de hora en cabecera, título y contador dominante, línea de tiempo, controles de simulación en panel discreto.
-- **Motivos:** halos orbitales dorados, sutiles líneas topográficas inspiradas en el Valle y partículas/fuegos canvas.
-- **Interacción/animación:** números cambian con transición breve y estable; fuegos visibles en los intervalos aprobados; discreto acceso a modo de prueba; movimiento reducido respetado.
-- **Marca:** «Tuluá recibe el 2027»; personal, precisa, luminosa; color propio: oro champaña.
-- **Voz:** cálida, local y clara. Ejemplos: «Un nuevo año nace sobre el Valle» y «Sincronizado con la Hora Legal de Colombia».
+## Diseño
+- Estética editorial nocturna de celebración: titulares serif, dígitos monoespaciados, cielo índigo y acento oro champaña.
+- La vista principal muestra exclusivamente el estado de sincronización, el encabezado «Recibimos el 2027» y el contador con milisegundos. Los controles de prueba se ocultan tras un icono.
+- Los fuegos artificiales ocupan la ventana de celebración aprobada, con contraste y sin tapar la lectura del contador.

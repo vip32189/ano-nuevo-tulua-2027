@@ -163,7 +163,7 @@ export default function Home() {
     <Fireworks enabled={celebration} />
     <div className="sky-glow sky-glow-one" /><div className="sky-glow sky-glow-two" />
     <header className="topbar">
-      <a className="wordmark" href="#inicio" aria-label="Tuluá recibe el 2027"><span className="brand-mark">T<span>·</span></span></a>
+      <a className="wordmark" href="#inicio" aria-label="Cuenta regresiva 2027"><span className="brand-mark" aria-hidden="true">✦</span></a>
       <div className="header-tools">
         <button className="sync-chip" onClick={() => void sync()} aria-label="Volver a sincronizar la hora" title="Sincronizar">
           <span className={`sync-dot ${syncState}`} />
@@ -175,7 +175,7 @@ export default function Home() {
     </header>
 
     <section id="inicio" className="hero">
-      <h1>Tuluá recibe<br /><em>el 2027</em></h1>
+      <h1>Recibimos<br /><em>el 2027</em></h1>
       <div className="countdown-wrap" aria-live="off">
         <div className="countdown">
           {parts.map((part) => <Digit key={part.label} label={part.label} value={part.value} wide={part.wide} />)}
